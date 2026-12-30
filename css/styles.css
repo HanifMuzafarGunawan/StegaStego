@@ -1,0 +1,484 @@
+/* ============================================================
+   styles.css — TAMPILAN aplikasi simulasi kriptografi & steganografi
+
+   >> CARA UBAH TAMPILAN <<
+   Semua warna, font, dan ukuran ada di blok :root di bawah.
+   UBAH NILAI DI SANA SAJA. Jangan sentuh aturan di bawahnya
+   kecuali Anda ingin mengubah tata letak (lihat PANDUAN-TAMPILAN.md).
+
+   Contoh: ingin merah lebih gelap? ganti --accent: #b71c1c;
+   ============================================================ */
+
+:root {
+  /* ---------- 1. WARNA (Tema Merah Garuda) ---------- */
+  --bg:            #8e0e0e;  /* latar halaman: merah tua */
+  --surface:       #a51212;  /* latar kartu: merah sedikit lebih terang */
+  --surface-alt:   #780b0b;  /* latar area canvas: merah lebih gelap */
+  --text:          #ffeb3b;  /* SEMUA teks utama: kuning */
+  --muted:         #ffe082;  /* teks petunjuk: kuning lembut */
+  --border:        #c62828;  /* garis tepi: merah */
+
+  --accent:        #d32f2f;  /* tombol utama & tab aktif: merah */
+  --accent-dark:   #b71c1c;  /* tombol saat hover: merah gelap */
+  --accent-soft:   #a51212;  /* latar header: merah */
+  --on-accent:     #ffeb3b;  /* teks di atas tombol merah: kuning */
+
+  --success:       #ffeb3b;  /* teks pesan berhasil: kuning */
+  --success-bg:    #4e0d0d;  /* latar pesan berhasil: merah tua */
+  --error:         #ffeb3b;  /* teks pesan error: kuning */
+  --error-bg:      #5d0a0a;  /* latar pesan error: merah tua */
+
+  --code-bg:       #6b0f0f;  /* latar password & chiper text */
+
+  /* ---------- 2. TIPOGRAFI ---------- */
+  --font:          system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono:     ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --ukuran-judul:  1.75rem;
+  --ukuran-h2:     1.1rem;
+  --ukuran-kecil:  0.85rem;
+
+  /* ---------- 3. BENTUK & SPASI ---------- */
+  --radius:        0px;     /* panel kotak tajam, tidak rounded */
+  --radius-sm:     0px;     /* input & tombol juga kotak */
+  --max-width:     960px;   /* lebar maksimal halaman */
+  --shadow:        none;    /* tanpa bayangan */
+
+  --app-logo-width:     150px; /* lebar logo Garuda (ubah di sini) */
+  --contoh-img-width:   200px; /* lebar tiap gambar orang-1 & orang-2 */
+  --contoh-img-gap:     12px;  /* jarak antar gambar */
+
+  --sponsor-img-height: 56px;  /* tinggi tiap logo sponsor di footer */
+  --sponsor-img-gap:    16px;  /* jarak antar logo sponsor */
+}
+
+/* ------------------------------------------------------------
+   PRESET WARNA SIAP PAKAI
+   Salin salah satu blok ke dalam :root di atas, lalu ganti nilai
+   yang sesuai. Lihat PANDUAN-TAMPILAN.md untuk detailnya.
+
+   [A] MERAH GARUDA (default)
+       --bg:#8e0e0e; --surface:#a51212; --surface-alt:#780b0b;
+       --text:#ffeb3b; --muted:#ffe082; --border:#c62828;
+       --accent:#d32f2f; --accent-dark:#b71c1c; --accent-soft:#a51212;
+       --on-accent:#ffeb3b; --code-bg:#6b0f0f;
+       --radius:0px; --radius-sm:0px; --shadow:none;
+
+   [B] TERMINAL HIJAU (gelap)
+       --bg:#0f1720; --surface:#16212b; --surface-alt:#111c25;
+       --text:#d6e2ea; --muted:#8ba0ae; --border:#283642;
+       --accent:#22c55e; --accent-dark:#16a34a; --accent-soft:#123024;
+       --on-accent:#06210f; --code-bg:#0b141b;
+       --success:#22c55e; --success-bg:#123024;
+       --error:#f87171; --error-bg:#3a1d1d;
+       --shadow:0 8px 24px rgba(0,0,0,0.35);
+
+   [C] KERTAS HANGAT
+       --bg:#f3eee5; --surface:#fffdf8; --surface-alt:#f8f3e9;
+       --text:#3b3128; --muted:#7a6a58; --border:#ddd2bf;
+       --accent:#b45309; --accent-dark:#92400e; --accent-soft:#f6e7cd;
+       --on-accent:#fffaf0; --code-bg:#efe7d8;
+   ------------------------------------------------------------ */
+
+* {
+  box-sizing: border-box;
+}
+
+/* ---------- Halaman & header ---------- */
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  line-height: 1.5;
+}
+
+.app-shell {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 32px 20px 48px;
+}
+
+.app-header {
+  padding: 18px 22px;
+  border-radius: var(--radius);
+  text-align: center; /* seluruh isi header (logo + teks) di tengah */
+}
+
+.app-logo {
+  display: block;
+  width: var(--app-logo-width);
+  height: auto;
+  margin: 0 auto 12px;
+}
+
+.contoh-images {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: var(--contoh-img-gap);
+  margin: 0 0 12px;
+}
+
+.contoh-images img:not(.app-logo) {
+  display: block;
+  width: var(--contoh-img-width);
+  height: auto;
+}
+
+.app-header h1 {
+  margin: 0 0 6px;
+  font-size: var(--ukuran-judul);
+  letter-spacing: -0.02em;
+  text-align: center;
+}
+
+.app-header p,
+.app-footer p {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* ---------- Tab Encrypt / Decrypt ---------- */
+.tabs {
+  display: flex;
+  justify-content: center; /* tombol tab di tengah */
+  gap: 8px;
+  margin: 24px 0 16px;
+}
+
+.tab-button {
+  padding: 10px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tab-button:hover {
+  background: var(--accent-dark);
+  color: var(--on-accent);
+}
+
+.tab-button.is-active {
+  background: var(--accent-dark);
+  border-color: var(--border);
+  color: var(--on-accent);
+  box-shadow: none; /* strip bawah dihapus */
+}
+
+/* ---------- Kartu / panel ---------- */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 20px;
+  margin-bottom: 16px;
+}
+
+.card h2 {
+  margin: 0 0 14px;
+  font-size: var(--ukuran-h2);
+  text-align: center;
+}
+
+.card h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  text-align: center;
+}
+
+/* ---------- Form input ---------- */
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.field label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+input[type="file"],
+textarea {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+textarea {
+  resize: vertical;
+}
+
+textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+input[type="file"]::file-selector-button {
+  padding: 6px 10px;
+  margin-right: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.hint {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: var(--ukuran-kecil);
+}
+
+.hint--center {
+  text-align: center;
+}
+
+.info-text {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* ---------- Tombol ---------- */
+.button {
+  display: inline-block;
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button--primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.button--primary:hover {
+  background: var(--accent-dark);
+}
+
+.button--ghost {
+  background: var(--accent);
+  border-color: var(--border);
+  color: var(--on-accent);
+}
+
+.button--ghost:hover {
+  background: var(--accent-dark);
+}
+
+.actions {
+  margin-top: 18px;
+  text-align: center; /* tombol aksi (Konfirmasi / Dekripsi) di tengah */
+}
+
+/* ---------- Area canvas ---------- */
+.canvas-toolbar {
+  display: flex;
+  justify-content: center; /* tombol "Hapus pola" di tengah */
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.canvas-scroll {
+  max-height: 460px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  padding: 8px;
+  text-align: center; /* gambar di area gambar pola di tengah setelah di-upload */
+}
+
+.canvas-stack {
+  position: relative;
+  display: inline-block;
+  line-height: 0;
+}
+
+.canvas-stack canvas {
+  display: block;
+}
+
+#drawCanvas {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.placeholder {
+  padding: 32px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  text-align: center;
+  color: var(--muted);
+  background: var(--surface-alt);
+}
+
+/* ---------- Pesan status ---------- */
+.status {
+  margin-top: 12px;
+  min-height: 1.5em;
+  font-size: 0.9rem;
+}
+
+.status.is-success {
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  color: var(--success);
+  background: var(--success-bg);
+}
+
+.status.is-info {
+  color: var(--muted);
+}
+
+.status.is-error {
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  color: var(--error);
+  background: var(--error-bg);
+}
+
+/* ---------- Hasil ---------- */
+.output-list {
+  margin: 0;
+}
+
+.output-list > div {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.output-list > div:last-child {
+  border-bottom: none;
+}
+
+.output-list dt {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.output-list dd {
+  margin: 0;
+  word-break: break-all;
+}
+
+/* Password ditampilkan satu baris saja (bukan paragraf panjang) */
+.password-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.password-field {
+  flex: 1 1 260px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--code-bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--ukuran-kecil);
+  white-space: nowrap;
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: var(--ukuran-kecil);
+  background: var(--code-bg);
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+
+.result-block {
+  margin-top: 18px;
+  text-align: center; /* gambar hasil & tautan DOWNLOAD di tengah */
+}
+
+.result-block img {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  margin: 0 auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+/* Tautan download: teks biasa, tanpa panel/tombol */
+.download-link {
+  display: inline-block;
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+.download-link:hover {
+  color: var(--on-accent);
+}
+
+/* ---------- Footer ---------- */
+.app-footer {
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  font-size: var(--ukuran-kecil);
+}
+
+.sponsor-title {
+  margin: 0 0 12px;
+  color: var(--text);
+  font-weight: 700;
+  text-align: center;
+}
+
+.sponsor-images {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--sponsor-img-gap);
+}
+
+.sponsor-images img {
+  display: block;
+  width: auto;
+  height: var(--sponsor-img-height);
+  max-width: 140px;
+  object-fit: contain;
+}
+
+/* ---------- Layar kecil ---------- */
+@media (max-width: 600px) {
+  .app-shell {
+    padding: 20px 14px 36px;
+  }
+
+  .app-header h1 {
+    font-size: 1.4rem;
+  }
+}

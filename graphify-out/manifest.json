@@ -1,0 +1,50 @@
+{
+  "MainProject.md": {
+    "mtime": 1796049360.5016844,
+    "seen": 1796050057.403552,
+    "ast_hash": "c7f427e109fac97402ef9d6739951c44",
+    "semantic_hash": "c7f427e109fac97402ef9d6739951c44"
+  },
+  "website/css/styles.css": {
+    "mtime": 1796050665.670708,
+    "seen": 1796051406.8049216,
+    "ast_hash": "e87ba88722ab138e83a31158d619a455",
+    "semantic_hash": "e87ba88722ab138e83a31158d619a455"
+  },
+  "website/js/app.js": {
+    "mtime": 1796050673.2946763,
+    "seen": 1796051406.8049273,
+    "ast_hash": "cb6395e7dd691e31150afe12a1fdc6e5",
+    "semantic_hash": "cb6395e7dd691e31150afe12a1fdc6e5"
+  },
+  "website/js/canvas-draw.js": {
+    "mtime": 1796050603.0759661,
+    "seen": 1796051406.8049295,
+    "ast_hash": "ac7e4e94b3de8693170aeee44a3ea2ef",
+    "semantic_hash": "ac7e4e94b3de8693170aeee44a3ea2ef"
+  },
+  "website/js/crypto.js": {
+    "mtime": 1796050581.3788552,
+    "seen": 1796051406.804931,
+    "ast_hash": "3e6d5e47eed533a8ea6f97252829e9d3",
+    "semantic_hash": "3e6d5e47eed533a8ea6f97252829e9d3"
+  },
+  "website/js/stego.js": {
+    "mtime": 1796050581.3788552,
+    "seen": 1796051406.804932,
+    "ast_hash": "af04d5d7231b470afecedd7c25dab6fa",
+    "semantic_hash": "af04d5d7231b470afecedd7c25dab6fa"
+  },
+  "README.md": {
+    "mtime": 1796050627.3228662,
+    "seen": 1796051406.8049335,
+    "ast_hash": "cffacea8afc4c486f354bbdf25ee5d00",
+    "semantic_hash": "cffacea8afc4c486f354bbdf25ee5d00"
+  },
+  "website/index.html": {
+    "mtime": 1796050581.3629844,
+    "seen": 1796051406.8049347,
+    "ast_hash": "f2dd54c2add8b3a4f2b1f515752c70a5",
+    "semantic_hash": "f2dd54c2add8b3a4f2b1f515752c70a5"
+  }
+}

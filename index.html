@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PROJECT NADIA</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="contoh-images">
+        <img src="assets/orang-1.webp" alt="Gambar Orang 1" />
+        <img src="assets/garuda.png" alt="Logo Garuda" class="app-logo" />
+        <img src="assets/orang-2.jpg" alt="Gambar Orang 2" />
+      </div>
+      <br />
+      <h1>PROGRAM KRIPTOGRAFI &amp; STEGANOGRAFI GRATIS (PKSG)</h1>
+      <p>Caesar cipher + steganografi LSB sebuah program yang dicanangkan oleh Pak Prabowo Subianto pada tahun 2026.</p>
+    </header>
+
+    <main class="app-main">
+      <nav class="tabs" role="tablist" aria-label="Navigasi tab">
+        <button class="tab-button is-active" type="button" role="tab" aria-selected="true" aria-controls="panel-encrypt" data-tab="encrypt">
+          Encrypt
+        </button>
+        <button class="tab-button" type="button" role="tab" aria-selected="false" aria-controls="panel-decrypt" data-tab="decrypt">
+          Decrypt
+        </button>
+      </nav>
+
+      <!-- ===================== TAB ENCRYPT ===================== -->
+      <section id="panel-encrypt" class="tab-panel" role="tabpanel">
+        <div class="card">
+          <h2>Gambarnya masukin sini mas</h2>
+          <div class="field-grid">
+            <div class="field">
+              <label class="hint hint--center" for="encryptImage">Input</label>
+              <input id="encryptImage" type="file" accept="image/*" />
+              <p class="hint hint--center">Ukuran canvas mengikuti resolusi gambar asli.</p>
+            </div>
+            <div class="field">
+              <label class="hint hint--center" for="encryptText">Doksli yang ingin disisipkan</label>
+              <textarea id="encryptText" rows="3" placeholder="Masukkan pesan rahasia..."></textarea>
+              <p class="hint hint--center">Teks <b> dienkripsi dulu dengan Caesar cipher</b> sebelum disisipkan.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Gambar pola pixel-nya</h2>
+
+          <div class="canvas-toolbar">
+            <button id="clearDraw" class="button button--ghost" type="button">Hapus pola</button>
+            <p id="encryptPixelInfo" class="hint hint--center info-text">Belum ada gambar dimuat.</p>
+          </div>
+
+          <div id="encryptCanvasWrap" class="canvas-scroll" hidden>
+            <div class="canvas-stack">
+              <canvas id="imageCanvas" aria-label="Gambar cover"></canvas>
+              <canvas id="drawCanvas" aria-label="Area menggambar pola pixel"></canvas>
+            </div>
+          </div>
+          <p id="encryptPlaceholder" class="placeholder">Masukkan Gambar</p>
+          <div class="actions">
+            <button id="confirmBtn" class="button button--primary" type="button">Konfirmasi</button>
+          </div>
+          <div id="encryptStatus" class="status" role="status" aria-live="polite"></div>
+        </div>
+
+        <div id="encryptOutput" class="card card--output" hidden>
+          <h2>Output Luaran Hasil Gambar Image</h2>
+          <dl class="output-list">
+            <div>
+              <dt class="hint hint--center">Chiper key</dt>
+              <dd class="hint hint--center" id="chiperKeyOut">—</dd>
+            </div>
+            <div>
+              <dt class="hint hint--center">Password (pola pixel)</dt>
+              <dd>
+                <div class="password-row">
+                  <input id="passwordOut" class="password-field" type="text" value="—" readonly aria-label="Password pola pixel" />
+                  <button id="copyPasswordBtn" class="button button--ghost" type="button">Salin password</button>
+                </div>
+              </dd>
+              <p class="hint hint--center">Simpan password</p>
+            </div>
+            <div>
+              <dt class="hint hint--center">Chiper text (hex byte)</dt>
+              <dd class="hint hint--center"><code id="chiperTextOut">—</code></dd>
+            </div>
+          </dl>
+          <div id="stegoPreviewWrap" class="result-block" hidden>
+            <img id="stegoPreview" alt="Hasil gambar steganografi" />
+          </div>
+          <div id="downloadWrap" class="result-block" hidden>
+            <a id="downloadLink" class="download-link" href="#" download="stega-image.png">DOWNLOAD</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== TAB DECRYPT ===================== -->
+      <section id="panel-decrypt" class="tab-panel" role="tabpanel" hidden>
+        <div class="card">
+          <h2>Masukkan Gambar Sisipan</h2>
+          <div class="field-grid">
+            <div class="field">
+              <label class="hint hint--center" for="decryptImage">Stega image</label>
+              <input id="decryptImage" type="file" accept="image/*" />
+              <p class="hint hint--center" id="decryptImageInfo" class="hint">Belum ada gambar dimuat.</p>
+            </div>
+            <div class="field">
+              <label class="hint hint--center" for="decryptPassword">Password (pola pixel)</label>
+              <textarea id="decryptPassword" rows="3" placeholder="Tempel password STG1-..."></textarea>
+              <p class="hint">Password diperoleh dari hasil enkripsi.</p>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button id="decryptBtn" class="button button--primary" type="button">Dekripsi</button>
+          </div>
+          <div id="decryptStatus" class="status" role="status" aria-live="polite"></div>
+        </div>
+
+        <div id="decryptOutput" class="card card--output" hidden>
+          <h2>DOKSLI ASLI TERSISIP DI GAMBAR</h2>
+          <dl class="output-list">
+            <div>
+              <dt class="hint hint--center">Chiper text ter-ekstrak (hex byte)</dt>
+              <dd class="hint hint--center"><code id="decChiperTextOut">—</code></dd>
+            </div>
+            <div>
+              <dt class="hint hint--center">Plain text</dt>
+              <dd class="hint hint--center"><code id="plainTextOut">—</code></dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer sponsor-footer">
+      <p class="sponsor-title">Disponsori oleh:</p>
+      <div class="sponsor-images">
+        <img src="assets/dw.svg" alt="Sponsor dw" />
+        <img src="assets/wadd.png" alt="Sponsor wadd" />
+        <img src="assets/wadsa.jpeg" alt="Sponsor wadsa" />
+        <img src="assets/wdasd.png" alt="Sponsor wdasd" />
+        <img src="assets/wda.svg" alt="Sponsor wda" />
+      </div>
+    </footer>
+
+
+  <script src="js/crypto.js"></script>
+  <script src="js/stego.js"></script>
+  <script src="js/canvas-draw.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

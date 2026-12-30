@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>graphify - graphify-out/graph.html</title>
+<script src="https://unpkg.com/vis-network@9.1.6/standalone/umd/vis-network.min.js"
+        integrity="sha384-Ux6phic9PEHJ38YtrijhkzyJ8yQlH8i/+buBR8s3mAZOJrP1gwyvAcIYl3GWtpX1"
+        crossorigin="anonymous"></script>
+<style>
+  :root {
+    --bg: #0f0f1a; --panel: #1a1a2e; --border: #2a2a4e; --input-border: #3a3a5e;
+    --text: #e0e0e0; --text-2: #aaa; --text-3: #ccc; --muted: #555; --count: #666;
+    --neighbor-border: #333; --node-label: #ffffff;
+  }
+  [data-theme="light"] {
+    --bg: #ffffff; --panel: #f8f9fa; --border: #d9dee5; --input-border: #c3cad4;
+    --text: #222222; --text-2: #666666; --text-3: #333333; --muted: #888888; --count: #777777;
+    --neighbor-border: #ccc; --node-label: #222222;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; display: flex; height: 100vh; overflow: hidden; }
+  #graph { flex: 1; }
+  #sidebar { width: 280px; background: var(--panel); border-left: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+  #search-wrap { padding: 12px; border-bottom: 1px solid var(--border); }
+  #search { width: 100%; background: var(--bg); border: 1px solid var(--input-border); color: var(--text); padding: 7px 10px; border-radius: 6px; font-size: 13px; outline: none; }
+  #search:focus { border-color: #4E79A7; }
+  #search-results { max-height: 140px; overflow-y: auto; padding: 4px 12px; border-bottom: 1px solid var(--border); display: none; }
+  .search-item { padding: 4px 6px; cursor: pointer; border-radius: 4px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .search-item:hover { background: var(--border); }
+  #info-panel { padding: 14px; border-bottom: 1px solid var(--border); min-height: 140px; }
+  #info-panel h3 { font-size: 13px; color: var(--text-2); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em; }
+  #info-content { font-size: 13px; color: var(--text-3); line-height: 1.6; }
+  #info-content .field { margin-bottom: 5px; }
+  #info-content .field b { color: var(--text); }
+  #info-content .empty { color: var(--muted); font-style: italic; }
+  .neighbor-link { display: block; padding: 2px 6px; margin: 2px 0; border-radius: 3px; cursor: pointer; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 3px solid var(--neighbor-border); }
+  .neighbor-link:hover { background: var(--border); }
+  #neighbors-list { max-height: 160px; overflow-y: auto; margin-top: 4px; }
+  #legend-wrap { flex: 1; overflow-y: auto; padding: 12px; }
+  #legend-wrap h3 { font-size: 13px; color: var(--text-2); margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .legend-item { display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; border-radius: 4px; font-size: 12px; }
+  .legend-item:hover { background: var(--border); padding-left: 4px; }
+  .legend-item.dimmed { opacity: 0.35; }
+  .legend-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+  .legend-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .legend-count { color: var(--count); font-size: 11px; }
+  #stats { padding: 10px 14px; border-top: 1px solid var(--border); font-size: 11px; color: var(--muted); }
+  #legend-controls { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 4px 0; }
+  #legend-controls label { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px; color: var(--text-2); user-select: none; }
+  #legend-controls label:hover { color: var(--text); }
+  .legend-cb, #select-all-cb { appearance: none; -webkit-appearance: none; width: 14px; height: 14px; border: 1.5px solid var(--input-border); border-radius: 3px; background: var(--bg); cursor: pointer; position: relative; flex-shrink: 0; }
+  .legend-cb:checked, #select-all-cb:checked { background: #4E79A7; border-color: #4E79A7; }
+  .legend-cb:checked::after, #select-all-cb:checked::after { content: ''; position: absolute; left: 3.5px; top: 1px; width: 4px; height: 7px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  #select-all-cb:indeterminate { background: #4E79A7; border-color: #4E79A7; }
+  #select-all-cb:indeterminate::after { content: ''; position: absolute; left: 2px; top: 5px; width: 8px; height: 2px; background: #fff; border: none; transform: none; }
+  #theme-wrap { display: flex; gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  #theme-wrap button { flex: 1; background: var(--bg); color: var(--text-2); border: 1px solid var(--input-border); border-radius: 4px; padding: 3px 0; font-size: 11px; cursor: pointer; }
+  #theme-wrap button:hover { color: var(--text); }
+  #theme-wrap button[aria-pressed="true"] { background: #4E79A7; border-color: #4E79A7; color: #fff; }
+</style>
+<script id="graphify-theme-init">
+// Apply the saved theme before first paint (#3894). No saved choice keeps the
+// historical dark look; "system" follows prefers-color-scheme.
+(function () {
+  var pref = null;
+  try { pref = localStorage.getItem('graphify-theme'); } catch (e) {}
+  var t = pref === 'light' ? 'light'
+    : pref === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light'
+    : 'dark';
+  document.documentElement.setAttribute('data-theme', t);
+})();
+</script>
+</head>
+<body>
+<div id="graph"></div>
+<div id="sidebar">
+  <div id="theme-wrap" role="group" aria-label="Theme">
+    <button type="button" data-theme-choice="light">Light</button>
+    <button type="button" data-theme-choice="dark">Dark</button>
+    <button type="button" data-theme-choice="system">System</button>
+  </div>
+  <div id="search-wrap">
+    <input id="search" type="text" placeholder="Search nodes..." autocomplete="off">
+    <div id="search-results"></div>
+  </div>
+  <div id="info-panel">
+    <h3>Node Info</h3>
+    <div id="info-content"><span class="empty">Click a node to inspect it</span></div>
+  </div>
+  <div id="legend-wrap">
+    <h3>Communities</h3>
+    <div id="legend-controls">
+      <label><input type="checkbox" id="select-all-cb" checked onchange="toggleAllCommunities(!this.checked)">Select All</label>
+    </div>
+    <div id="legend"></div>
+  </div>
+  <div id="stats">86 nodes &middot; 122 edges &middot; 9 communities</div>
+</div>
+<script>
+const RAW_NODES = [{"id": "website_js_canvas_draw_canvasdrawing", "label": "CanvasDrawing", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 37.5, "font": {"size": 12, "color": "#ffffff"}, "title": "CanvasDrawing", "community": 3, "community_name": "Interaksi Kanvas Pola", "source_file": "website/js/canvas-draw.js", "file_type": "code", "degree": 11}, {"id": "website_js_app_displaycanvassize", "label": "displayCanvasSize()", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "displayCanvasSize()", "community": 2, "community_name": "Orkestrasi Aplikasi app.js", "source_file": "website/js/app.js", "file_type": "code", "degree": 2}, {"id": "website_js_app_handleconfirm", "label": "handleConfirm()", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 20.0, "font": {"size": 12, "color": "#ffffff"}, "title": "handleConfirm()", "community": 2, "community_name": "Orkestrasi Aplikasi app.js", "source_file": "website/js/app.js", "file_type": "code", "degree": 4}, {"id": "website_js_app_handledecrypt", "label": "handleDecrypt()", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 17.5, "font": {"size": 12, "color": "#ffffff"}, "title": "handleDecrypt()", "community": 2, "community_name": "Orkestrasi Aplikasi app.js", "source_file": "website/js/app.js", "file_type": "code", "degree": 3}, {"id": "website_js_app_handledecryptimage", "label": "handleDecryptImage()", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 22.5, "font": {"size": 12, "color": "#ffffff"}, "title": "handleDecryptImage()", "community": 2, "community_name": "Orkestrasi Aplikasi app.js", "source_file": "website/js/app.js", "file_type": "code", "degree": 5}, {"id": "website_js_app_handleencryptimage", "label": "handleEncryptImage()", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 25.0, "font": {"size": 12, "color": "#ffffff"}, "title": "handleEncryptImage()", "community": 2, "community_name": "Orkestrasi Aplikasi app.js", "source_file": "website/js/app.js", "file_type": "code", "degree": 6}, {"id": "website_js_app_imagedatafrom", "label": "imageDataFrom()", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "imageDataFrom()", "community": 2, "community_name": "Orkestrasi Aplikasi app.js", "source_file": "website/js/app.js", "file_type": "code", "degree": 2}, {"id": "website_js_app_init", "label": "init()", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 30.0, "font": {"size": 12, "color": "#ffffff"}, "title": "init()", "community": 2, "community_name": "Orkestrasi Aplikasi app.js", "source_file": "website/js/app.js", "file_type": "code", "degree": 8}, {"id": "website_js_app_inittabs", "label": "initTabs()", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "initTabs()", "community": 2, "community_name": "Orkestrasi Aplikasi app.js", "source_file": "website/js/app.js", "file_type": "code", "degree": 2}, {"id": "website_js_app_loadimage", "label": "loadImage()", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 17.5, "font": {"size": 12, "color": "#ffffff"}, "title": "loadImage()", "community": 2, "community_name": "Orkestrasi Aplikasi app.js", "source_file": "website/js/app.js", "file_type": "code", "degree": 3}, {"id": "website_js_app_setstatus", "label": "setStatus()", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 25.0, "font": {"size": 12, "color": "#ffffff"}, "title": "setStatus()", "community": 2, "community_name": "Orkestrasi Aplikasi app.js", "source_file": "website/js/app.js", "file_type": "code", "degree": 6}, {"id": "website_js_app_showencryptresult", "label": "showEncryptResult()", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "showEncryptResult()", "community": 2, "community_name": "Orkestrasi Aplikasi app.js", "source_file": "website/js/app.js", "file_type": "code", "degree": 2}, {"id": "website_js_app_updateencryptinfo", "label": "updateEncryptInfo()", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 17.5, "font": {"size": 12, "color": "#ffffff"}, "title": "updateEncryptInfo()", "community": 2, "community_name": "Orkestrasi Aplikasi app.js", "source_file": "website/js/app.js", "file_type": "code", "degree": 3}, {"id": "website_js_canvas_draw_canvasdrawing_adddisc", "label": "._addDisc()", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 17.5, "font": {"size": 12, "color": "#ffffff"}, "title": "._addDisc()", "community": 3, "community_name": "Interaksi Kanvas Pola", "source_file": "website/js/canvas-draw.js", "file_type": "code", "degree": 3}, {"id": "website_js_canvas_draw_canvasdrawing_clear", "label": ".clear()", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": ".clear()", "community": 3, "community_name": "Interaksi Kanvas Pola", "source_file": "website/js/canvas-draw.js", "file_type": "code", "degree": 2}, {"id": "website_js_canvas_draw_canvasdrawing_constructor", "label": ".constructor()", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 12.5, "font": {"size": 0, "color": "#ffffff"}, "title": ".constructor()", "community": 3, "community_name": "Interaksi Kanvas Pola", "source_file": "website/js/canvas-draw.js", "file_type": "code", "degree": 1}, {"id": "website_js_canvas_draw_canvasdrawing_getpixels", "label": ".getPixels()", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 12.5, "font": {"size": 0, "color": "#ffffff"}, "title": ".getPixels()", "community": 3, "community_name": "Interaksi Kanvas Pola", "source_file": "website/js/canvas-draw.js", "file_type": "code", "degree": 1}, {"id": "website_js_canvas_draw_canvasdrawing_onpointerdown", "label": "._onPointerDown()", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 17.5, "font": {"size": 12, "color": "#ffffff"}, "title": "._onPointerDown()", "community": 3, "community_name": "Interaksi Kanvas Pola", "source_file": "website/js/canvas-draw.js", "file_type": "code", "degree": 3}, {"id": "website_js_canvas_draw_canvasdrawing_onpointermove", "label": "._onPointerMove()", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 17.5, "font": {"size": 12, "color": "#ffffff"}, "title": "._onPointerMove()", "community": 3, "community_name": "Interaksi Kanvas Pola", "source_file": "website/js/canvas-draw.js", "file_type": "code", "degree": 3}, {"id": "website_js_canvas_draw_canvasdrawing_onpointerup", "label": "._onPointerUp()", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 12.5, "font": {"size": 0, "color": "#ffffff"}, "title": "._onPointerUp()", "community": 3, "community_name": "Interaksi Kanvas Pola", "source_file": "website/js/canvas-draw.js", "file_type": "code", "degree": 1}, {"id": "website_js_canvas_draw_canvasdrawing_paintsegment", "label": "._paintSegment()", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 17.5, "font": {"size": 12, "color": "#ffffff"}, "title": "._paintSegment()", "community": 3, "community_name": "Interaksi Kanvas Pola", "source_file": "website/js/canvas-draw.js", "file_type": "code", "degree": 3}, {"id": "website_js_canvas_draw_canvasdrawing_setimagesize", "label": ".setImageSize()", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": ".setImageSize()", "community": 3, "community_name": "Interaksi Kanvas Pola", "source_file": "website/js/canvas-draw.js", "file_type": "code", "degree": 2}, {"id": "website_js_canvas_draw_canvasdrawing_tocanvaspoint", "label": "._toCanvasPoint()", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 17.5, "font": {"size": 12, "color": "#ffffff"}, "title": "._toCanvasPoint()", "community": 3, "community_name": "Interaksi Kanvas Pola", "source_file": "website/js/canvas-draw.js", "file_type": "code", "degree": 3}, {"id": "website_js_stego_bitat", "label": "bitAt()", "color": {"background": "#59A14F", "border": "#59A14F", "highlight": {"background": "#ffffff", "border": "#59A14F"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "bitAt()", "community": 4, "community_name": "Mesin Steganografi LSB", "source_file": "website/js/stego.js", "file_type": "code", "degree": 2}, {"id": "website_js_stego_capacityfor", "label": "capacityFor()", "color": {"background": "#59A14F", "border": "#59A14F", "highlight": {"background": "#ffffff", "border": "#59A14F"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "capacityFor()", "community": 4, "community_name": "Mesin Steganografi LSB", "source_file": "website/js/stego.js", "file_type": "code", "degree": 2}, {"id": "website_js_stego_decodepassword", "label": "decodePassword()", "color": {"background": "#59A14F", "border": "#59A14F", "highlight": {"background": "#ffffff", "border": "#59A14F"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "decodePassword()", "community": 4, "community_name": "Mesin Steganografi LSB", "source_file": "website/js/stego.js", "file_type": "code", "degree": 2}, {"id": "website_js_stego_embed", "label": "embed()", "color": {"background": "#59A14F", "border": "#59A14F", "highlight": {"background": "#ffffff", "border": "#59A14F"}}, "size": 17.5, "font": {"size": 12, "color": "#ffffff"}, "title": "embed()", "community": 4, "community_name": "Mesin Steganografi LSB", "source_file": "website/js/stego.js", "file_type": "code", "degree": 3}, {"id": "website_js_stego_encodepassword", "label": "encodePassword()", "color": {"background": "#59A14F", "border": "#59A14F", "highlight": {"background": "#ffffff", "border": "#59A14F"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "encodePassword()", "community": 4, "community_name": "Mesin Steganografi LSB", "source_file": "website/js/stego.js", "file_type": "code", "degree": 2}, {"id": "website_js_stego_extract", "label": "extract()", "color": {"background": "#59A14F", "border": "#59A14F", "highlight": {"background": "#ffffff", "border": "#59A14F"}}, "size": 17.5, "font": {"size": 12, "color": "#ffffff"}, "title": "extract()", "community": 4, "community_name": "Mesin Steganografi LSB", "source_file": "website/js/stego.js", "file_type": "code", "degree": 3}, {"id": "website_js_stego_frombase64url", "label": "fromBase64Url()", "color": {"background": "#59A14F", "border": "#59A14F", "highlight": {"background": "#ffffff", "border": "#59A14F"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "fromBase64Url()", "community": 4, "community_name": "Mesin Steganografi LSB", "source_file": "website/js/stego.js", "file_type": "code", "degree": 2}, {"id": "website_js_stego_pixelsforbytes", "label": "pixelsForBytes()", "color": {"background": "#59A14F", "border": "#59A14F", "highlight": {"background": "#ffffff", "border": "#59A14F"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "pixelsForBytes()", "community": 4, "community_name": "Mesin Steganografi LSB", "source_file": "website/js/stego.js", "file_type": "code", "degree": 2}, {"id": "website_js_stego_readbits", "label": "readBits()", "color": {"background": "#59A14F", "border": "#59A14F", "highlight": {"background": "#ffffff", "border": "#59A14F"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "readBits()", "community": 4, "community_name": "Mesin Steganografi LSB", "source_file": "website/js/stego.js", "file_type": "code", "degree": 2}, {"id": "website_js_stego_tobase64url", "label": "toBase64Url()", "color": {"background": "#59A14F", "border": "#59A14F", "highlight": {"background": "#ffffff", "border": "#59A14F"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "toBase64Url()", "community": 4, "community_name": "Mesin Steganografi LSB", "source_file": "website/js/stego.js", "file_type": "code", "degree": 2}, {"id": "website_js_stego_writebits", "label": "writeBits()", "color": {"background": "#59A14F", "border": "#59A14F", "highlight": {"background": "#ffffff", "border": "#59A14F"}}, "size": 17.5, "font": {"size": 12, "color": "#ffffff"}, "title": "writeBits()", "community": 4, "community_name": "Mesin Steganografi LSB", "source_file": "website/js/stego.js", "file_type": "code", "degree": 3}, {"id": "website_js_crypto_bytestotext", "label": "bytesToText()", "color": {"background": "#EDC948", "border": "#EDC948", "highlight": {"background": "#ffffff", "border": "#EDC948"}}, "size": 12.5, "font": {"size": 0, "color": "#ffffff"}, "title": "bytesToText()", "community": 5, "community_name": "Caesar Cipher Byte", "source_file": "website/js/crypto.js", "file_type": "code", "degree": 1}, {"id": "website_js_crypto_decrypt", "label": "decrypt()", "color": {"background": "#EDC948", "border": "#EDC948", "highlight": {"background": "#ffffff", "border": "#EDC948"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "decrypt()", "community": 5, "community_name": "Caesar Cipher Byte", "source_file": "website/js/crypto.js", "file_type": "code", "degree": 2}, {"id": "website_js_crypto_encrypt", "label": "encrypt()", "color": {"background": "#EDC948", "border": "#EDC948", "highlight": {"background": "#ffffff", "border": "#EDC948"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "encrypt()", "community": 5, "community_name": "Caesar Cipher Byte", "source_file": "website/js/crypto.js", "file_type": "code", "degree": 2}, {"id": "website_js_crypto_normalizeshift", "label": "normalizeShift()", "color": {"background": "#EDC948", "border": "#EDC948", "highlight": {"background": "#ffffff", "border": "#EDC948"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "normalizeShift()", "community": 5, "community_name": "Caesar Cipher Byte", "source_file": "website/js/crypto.js", "file_type": "code", "degree": 2}, {"id": "website_js_crypto_texttobytes", "label": "textToBytes()", "color": {"background": "#EDC948", "border": "#EDC948", "highlight": {"background": "#ffffff", "border": "#EDC948"}}, "size": 12.5, "font": {"size": 0, "color": "#ffffff"}, "title": "textToBytes()", "community": 5, "community_name": "Caesar Cipher Byte", "source_file": "website/js/crypto.js", "file_type": "code", "degree": 1}, {"id": "website_js_crypto_tohex", "label": "toHex()", "color": {"background": "#EDC948", "border": "#EDC948", "highlight": {"background": "#ffffff", "border": "#EDC948"}}, "size": 12.5, "font": {"size": 0, "color": "#ffffff"}, "title": "toHex()", "community": 5, "community_name": "Caesar Cipher Byte", "source_file": "website/js/crypto.js", "file_type": "code", "degree": 1}, {"id": "website_js_crypto_transform", "label": "transform()", "color": {"background": "#EDC948", "border": "#EDC948", "highlight": {"background": "#ffffff", "border": "#EDC948"}}, "size": 20.0, "font": {"size": 12, "color": "#ffffff"}, "title": "transform()", "community": 5, "community_name": "Caesar Cipher Byte", "source_file": "website/js/crypto.js", "file_type": "code", "degree": 4}, {"id": "website_js_app", "label": "app.js", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 40.0, "font": {"size": 12, "color": "#ffffff"}, "title": "app.js", "community": 2, "community_name": "Orkestrasi Aplikasi app.js", "source_file": "website/js/app.js", "file_type": "code", "degree": 12}, {"id": "website_js_canvas_draw", "label": "canvas-draw.js", "color": {"background": "#76B7B2", "border": "#76B7B2", "highlight": {"background": "#ffffff", "border": "#76B7B2"}}, "size": 12.5, "font": {"size": 0, "color": "#ffffff"}, "title": "canvas-draw.js", "community": 3, "community_name": "Interaksi Kanvas Pola", "source_file": "website/js/canvas-draw.js", "file_type": "code", "degree": 1}, {"id": "website_js_stego", "label": "stego.js", "color": {"background": "#59A14F", "border": "#59A14F", "highlight": {"background": "#ffffff", "border": "#59A14F"}}, "size": 37.5, "font": {"size": 12, "color": "#ffffff"}, "title": "stego.js", "community": 4, "community_name": "Mesin Steganografi LSB", "source_file": "website/js/stego.js", "file_type": "code", "degree": 11}, {"id": "website_js_crypto", "label": "crypto.js", "color": {"background": "#EDC948", "border": "#EDC948", "highlight": {"background": "#ffffff", "border": "#EDC948"}}, "size": 27.5, "font": {"size": 12, "color": "#ffffff"}, "title": "crypto.js", "community": 5, "community_name": "Caesar Cipher Byte", "source_file": "website/js/crypto.js", "file_type": "code", "degree": 7}, {"id": "website_index_decrypt_inputs", "label": "Decrypt input controls (stega image and STG1 password)", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Decrypt input controls (stega image and STG1 password)", "community": 0, "community_name": "Spesifikasi Alur & UI", "source_file": "website/index.html", "file_type": "code", "degree": 2}, {"id": "website_index_decrypt_outputs", "label": "Decryption output display (extracted chiper text and plain text)", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Decryption output display (extracted chiper text and plain text)", "community": 0, "community_name": "Spesifikasi Alur & UI", "source_file": "website/index.html", "file_type": "code", "degree": 2}, {"id": "website_index_decrypt_tab", "label": "Decrypt panel UI", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 20.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Decrypt panel UI", "community": 0, "community_name": "Spesifikasi Alur & UI", "source_file": "website/index.html", "file_type": "code", "degree": 4}, {"id": "website_index_encrypt_canvas", "label": "Pixel-pattern drawing canvas overlay", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 17.5, "font": {"size": 12, "color": "#ffffff"}, "title": "Pixel-pattern drawing canvas overlay", "community": 0, "community_name": "Spesifikasi Alur & UI", "source_file": "website/index.html", "file_type": "code", "degree": 3}, {"id": "website_index_encrypt_outputs", "label": "Encryption output display (chiper key, password, chiper text, preview, download)", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 17.5, "font": {"size": 12, "color": "#ffffff"}, "title": "Encryption output display (chiper key, password, chiper text, preview, download)", "community": 0, "community_name": "Spesifikasi Alur & UI", "source_file": "website/index.html", "file_type": "code", "degree": 3}, {"id": "website_index_encrypt_tab", "label": "Encrypt panel UI", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 20.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Encrypt panel UI", "community": 0, "community_name": "Spesifikasi Alur & UI", "source_file": "website/index.html", "file_type": "code", "degree": 4}, {"id": "website_index_tab_navigation", "label": "Encrypt/Decrypt tab navigation", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Encrypt/Decrypt tab navigation", "community": 0, "community_name": "Spesifikasi Alur & UI", "source_file": "website/index.html", "file_type": "code", "degree": 2}, {"id": "readme_byte_caesar_cipher", "label": "Byte-oriented Caesar cipher (mod 256)", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Byte-oriented Caesar cipher (mod 256)", "community": 0, "community_name": "Spesifikasi Alur & UI", "source_file": "README.md", "file_type": "concept", "degree": 2}, {"id": "readme_decrypt_flow", "label": "Decryption workflow", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Decryption workflow", "community": 0, "community_name": "Spesifikasi Alur & UI", "source_file": "README.md", "file_type": "concept", "degree": 2}, {"id": "readme_encrypt_flow", "label": "Encryption workflow", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Encryption workflow", "community": 0, "community_name": "Spesifikasi Alur & UI", "source_file": "README.md", "file_type": "concept", "degree": 2}, {"id": "readme_lsb_steganography", "label": "3-bit LSB pixel embedding", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "3-bit LSB pixel embedding", "community": 0, "community_name": "Spesifikasi Alur & UI", "source_file": "README.md", "file_type": "concept", "degree": 2}, {"id": "readme_pixel_capacity_rules", "label": "Payload capacity and pixel-count rules", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 12.5, "font": {"size": 0, "color": "#ffffff"}, "title": "Payload capacity and pixel-count rules", "community": 0, "community_name": "Spesifikasi Alur & UI", "source_file": "README.md", "file_type": "concept", "degree": 1}, {"id": "readme_canvas_coordinate_mapping", "label": "Canvas native resolution and pointer coordinate mapping", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 12.5, "font": {"size": 0, "color": "#ffffff"}, "title": "Canvas native resolution and pointer coordinate mapping", "community": 0, "community_name": "Spesifikasi Alur & UI", "source_file": "README.md", "file_type": "rationale", "degree": 1}, {"id": "readme_lsp_to_lsb_decision", "label": "LSP to LSB design decision", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 12.5, "font": {"size": 0, "color": "#ffffff"}, "title": "LSP to LSB design decision", "community": 0, "community_name": "Spesifikasi Alur & UI", "source_file": "README.md", "file_type": "rationale", "degree": 1}, {"id": "readme_pixel_pattern_password", "label": "Pixel-pattern password (STG1 format)", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 17.5, "font": {"size": 12, "color": "#ffffff"}, "title": "Pixel-pattern password (STG1 format)", "community": 0, "community_name": "Spesifikasi Alur & UI", "source_file": "README.md", "file_type": "rationale", "degree": 3}, {"id": "mainproject_alur_enkripsi", "label": "Alur Proses Tab Enkripsi", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 12.5, "font": {"size": 0, "color": "#ffffff"}, "title": "Alur Proses Tab Enkripsi", "community": 1, "community_name": "Konsep Enkripsi Spesifikasi", "source_file": "MainProject.md", "file_type": "concept", "degree": 1}, {"id": "mainproject_batasan_penyisipan_pixel", "label": "Aturan Penyisipan Hanya pada Pixel Terpilih", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Aturan Penyisipan Hanya pada Pixel Terpilih", "community": 1, "community_name": "Konsep Enkripsi Spesifikasi", "source_file": "MainProject.md", "file_type": "concept", "degree": 2}, {"id": "mainproject_caesar_cipher", "label": "Caesar Cipher Sederhana", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Caesar Cipher Sederhana", "community": 1, "community_name": "Konsep Enkripsi Spesifikasi", "source_file": "MainProject.md", "file_type": "concept", "degree": 2}, {"id": "mainproject_canvas_penggambar", "label": "Canvas Penggambar Pixel (Ukuran Mengikuti Pixel Gambar Upload)", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 22.5, "font": {"size": 12, "color": "#ffffff"}, "title": "Canvas Penggambar Pixel (Ukuran Mengikuti Pixel Gambar Upload)", "community": 1, "community_name": "Konsep Enkripsi Spesifikasi", "source_file": "MainProject.md", "file_type": "concept", "degree": 5}, {"id": "mainproject_chiper_key", "label": "Chiper Key (Jumlah Pixel Gambar / Seluruh Karakter ASCII)", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 20.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Chiper Key (Jumlah Pixel Gambar / Seluruh Karakter ASCII)", "community": 1, "community_name": "Konsep Enkripsi Spesifikasi", "source_file": "MainProject.md", "file_type": "concept", "degree": 4}, {"id": "mainproject_chiper_text", "label": "Chiper Text Hasil Caesar Cipher yang Disisipkan", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 17.5, "font": {"size": 12, "color": "#ffffff"}, "title": "Chiper Text Hasil Caesar Cipher yang Disisipkan", "community": 1, "community_name": "Konsep Enkripsi Spesifikasi", "source_file": "MainProject.md", "file_type": "concept", "degree": 3}, {"id": "mainproject_lsp_steganografi", "label": "Metode Steganografi LSP dengan Pemilihan Pixel Canvas", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 20.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Metode Steganografi LSP dengan Pemilihan Pixel Canvas", "community": 1, "community_name": "Konsep Enkripsi Spesifikasi", "source_file": "MainProject.md", "file_type": "concept", "degree": 4}, {"id": "mainproject_password_pola_canvas", "label": "Password yang Digenerate dari Pola Gambar Canvas", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 17.5, "font": {"size": 12, "color": "#ffffff"}, "title": "Password yang Digenerate dari Pola Gambar Canvas", "community": 1, "community_name": "Konsep Enkripsi Spesifikasi", "source_file": "MainProject.md", "file_type": "concept", "degree": 3}, {"id": "mainproject_pengecekan_kecukupan_pixel", "label": "Pengecekan Kecukupan Jumlah Pixel yang Dipilih", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 12.5, "font": {"size": 0, "color": "#ffffff"}, "title": "Pengecekan Kecukupan Jumlah Pixel yang Dipilih", "community": 1, "community_name": "Konsep Enkripsi Spesifikasi", "source_file": "MainProject.md", "file_type": "concept", "degree": 1}, {"id": "mainproject_stega_image", "label": "Stega Image Hasil Proses Enkripsi", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Stega Image Hasil Proses Enkripsi", "community": 1, "community_name": "Konsep Enkripsi Spesifikasi", "source_file": "MainProject.md", "file_type": "concept", "degree": 2}, {"id": "mainproject_input_foto_teks", "label": "Kolom Input Foto dan Teks yang Akan Disisipkan", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Kolom Input Foto dan Teks yang Akan Disisipkan", "community": 1, "community_name": "Konsep Enkripsi Spesifikasi", "source_file": "MainProject.md", "file_type": "document", "degree": 2}, {"id": "mainproject_tab_enkripsi", "label": "Tab Enkripsi", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 22.5, "font": {"size": 12, "color": "#ffffff"}, "title": "Tab Enkripsi", "community": 1, "community_name": "Konsep Enkripsi Spesifikasi", "source_file": "MainProject.md", "file_type": "document", "degree": 5}, {"id": "mainproject_tampilan_hasil_enkripsi", "label": "Tampilan Chiper Key, Password, Chiper Text, dan Akses Download Stega Image", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 20.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Tampilan Chiper Key, Password, Chiper Text, dan Akses Download Stega Image", "community": 1, "community_name": "Konsep Enkripsi Spesifikasi", "source_file": "MainProject.md", "file_type": "document", "degree": 4}, {"id": "mainproject_tombol_konfirmasi", "label": "Tombol Konfirmasi Proses Kriptografi dan Steganografi", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Tombol Konfirmasi Proses Kriptografi dan Steganografi", "community": 1, "community_name": "Konsep Enkripsi Spesifikasi", "source_file": "MainProject.md", "file_type": "document", "degree": 2}, {"id": "mainproject_plain_text", "label": "Plain Text yang Diinputkan Sebelumnya (Output Dekripsi)", "color": {"background": "#B07AA1", "border": "#B07AA1", "highlight": {"background": "#ffffff", "border": "#B07AA1"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Plain Text yang Diinputkan Sebelumnya (Output Dekripsi)", "community": 6, "community_name": "Dekripsi & Tujuan Proyek", "source_file": "MainProject.md", "file_type": "concept", "degree": 2}, {"id": "mainproject_input_password_dekripsi", "label": "Input Password berupa Pola Pixel Canvas", "color": {"background": "#B07AA1", "border": "#B07AA1", "highlight": {"background": "#ffffff", "border": "#B07AA1"}}, "size": 17.5, "font": {"size": 12, "color": "#ffffff"}, "title": "Input Password berupa Pola Pixel Canvas", "community": 6, "community_name": "Dekripsi & Tujuan Proyek", "source_file": "MainProject.md", "file_type": "document", "degree": 3}, {"id": "mainproject_tab_dekripsi", "label": "Tab Dekripsi", "color": {"background": "#B07AA1", "border": "#B07AA1", "highlight": {"background": "#ffffff", "border": "#B07AA1"}}, "size": 17.5, "font": {"size": 12, "color": "#ffffff"}, "title": "Tab Dekripsi", "community": 6, "community_name": "Dekripsi & Tujuan Proyek", "source_file": "MainProject.md", "file_type": "document", "degree": 3}, {"id": "mainproject_upload_stega_image", "label": "Kolom Upload Gambar Stego Image", "color": {"background": "#B07AA1", "border": "#B07AA1", "highlight": {"background": "#ffffff", "border": "#B07AA1"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Kolom Upload Gambar Stego Image", "community": 6, "community_name": "Dekripsi & Tujuan Proyek", "source_file": "MainProject.md", "file_type": "document", "degree": 2}, {"id": "mainproject_website_simulasi_kriptografi_steganografi", "label": "Website Simulasi Kriptografi dan Steganografi Sederhana", "color": {"background": "#B07AA1", "border": "#B07AA1", "highlight": {"background": "#ffffff", "border": "#B07AA1"}}, "size": 17.5, "font": {"size": 12, "color": "#ffffff"}, "title": "Website Simulasi Kriptografi dan Steganografi Sederhana", "community": 6, "community_name": "Dekripsi & Tujuan Proyek", "source_file": "MainProject.md", "file_type": "document", "degree": 3}, {"id": "mainproject_prinsip_tech_stack_minimal", "label": "Prinsip Tech Stack Seperlunya Saja", "color": {"background": "#B07AA1", "border": "#B07AA1", "highlight": {"background": "#ffffff", "border": "#B07AA1"}}, "size": 12.5, "font": {"size": 0, "color": "#ffffff"}, "title": "Prinsip Tech Stack Seperlunya Saja", "community": 6, "community_name": "Dekripsi & Tujuan Proyek", "source_file": "MainProject.md", "file_type": "rationale", "degree": 1}, {"id": "website_index_browser_only_header", "label": "Browser-only header claim", "color": {"background": "#FF9DA7", "border": "#FF9DA7", "highlight": {"background": "#ffffff", "border": "#FF9DA7"}}, "size": 12.5, "font": {"size": 0, "color": "#ffffff"}, "title": "Browser-only header claim", "community": 7, "community_name": "Arsitektur Client-Side", "source_file": "website/index.html", "file_type": "code", "degree": 1}, {"id": "website_index_script_load_order", "label": "Sequential script load order (crypto.js \u2192 stego.js \u2192 canvas-draw.js \u2192 app.js)", "color": {"background": "#FF9DA7", "border": "#FF9DA7", "highlight": {"background": "#ffffff", "border": "#FF9DA7"}}, "size": 12.5, "font": {"size": 0, "color": "#ffffff"}, "title": "Sequential script load order (crypto.js \u2192 stego.js \u2192 canvas-draw.js \u2192 app.js)", "community": 7, "community_name": "Arsitektur Client-Side", "source_file": "website/index.html", "file_type": "code", "degree": 1}, {"id": "readme_client_side_simulation", "label": "Client-side-only simulation", "color": {"background": "#FF9DA7", "border": "#FF9DA7", "highlight": {"background": "#ffffff", "border": "#FF9DA7"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Client-side-only simulation", "community": 7, "community_name": "Arsitektur Client-Side", "source_file": "README.md", "file_type": "rationale", "degree": 2}, {"id": "readme_separation_of_concerns", "label": "File separation principle (single responsibility per file)", "color": {"background": "#FF9DA7", "border": "#FF9DA7", "highlight": {"background": "#ffffff", "border": "#FF9DA7"}}, "size": 15.0, "font": {"size": 12, "color": "#ffffff"}, "title": "File separation principle (single responsibility per file)", "community": 7, "community_name": "Arsitektur Client-Side", "source_file": "README.md", "file_type": "rationale", "degree": 2}, {"id": "website_index_educational_disclaimer", "label": "Educational-disclaimer footer", "color": {"background": "#9C755F", "border": "#9C755F", "highlight": {"background": "#ffffff", "border": "#9C755F"}}, "size": 12.5, "font": {"size": 0, "color": "#ffffff"}, "title": "Educational-disclaimer footer", "community": 8, "community_name": "Batasan Simulasi", "source_file": "website/index.html", "file_type": "code", "degree": 1}, {"id": "readme_educational_limitations", "label": "Educational simulation limitations", "color": {"background": "#9C755F", "border": "#9C755F", "highlight": {"background": "#ffffff", "border": "#9C755F"}}, "size": 12.5, "font": {"size": 0, "color": "#ffffff"}, "title": "Educational simulation limitations", "community": 8, "community_name": "Batasan Simulasi", "source_file": "README.md", "file_type": "rationale", "degree": 1}];
+const RAW_EDGES = [{"from": "website_js_canvas_draw", "to": "website_js_canvas_draw_canvasdrawing", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_canvas_draw_canvasdrawing", "to": "website_js_canvas_draw_canvasdrawing_onpointerdown", "label": "method", "title": "method [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_canvas_draw_canvasdrawing", "to": "website_js_canvas_draw_canvasdrawing_onpointermove", "label": "method", "title": "method [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_canvas_draw_canvasdrawing", "to": "website_js_canvas_draw_canvasdrawing_onpointerup", "label": "method", "title": "method [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_canvas_draw_canvasdrawing", "to": "website_js_canvas_draw_canvasdrawing_constructor", "label": "method", "title": "method [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_canvas_draw_canvasdrawing", "to": "website_js_canvas_draw_canvasdrawing_setimagesize", "label": "method", "title": "method [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_canvas_draw_canvasdrawing", "to": "website_js_canvas_draw_canvasdrawing_clear", "label": "method", "title": "method [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_canvas_draw_canvasdrawing", "to": "website_js_canvas_draw_canvasdrawing_getpixels", "label": "method", "title": "method [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_canvas_draw_canvasdrawing", "to": "website_js_canvas_draw_canvasdrawing_tocanvaspoint", "label": "method", "title": "method [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_canvas_draw_canvasdrawing", "to": "website_js_canvas_draw_canvasdrawing_adddisc", "label": "method", "title": "method [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_canvas_draw_canvasdrawing", "to": "website_js_canvas_draw_canvasdrawing_paintsegment", "label": "method", "title": "method [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_app_handleencryptimage", "to": "website_js_app_displaycanvassize", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_app", "to": "website_js_app_displaycanvassize", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_app_handleconfirm", "to": "website_js_app_setstatus", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_app_handleconfirm", "to": "website_js_app_showencryptresult", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_app", "to": "website_js_app_handleconfirm", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_app_init", "to": "website_js_app_handleconfirm", "label": "indirect_call", "title": "indirect_call [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}, {"from": "website_js_app_handledecrypt", "to": "website_js_app_setstatus", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_app", "to": "website_js_app_handledecrypt", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_app_init", "to": "website_js_app_handledecrypt", "label": "indirect_call", "title": "indirect_call [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}, {"from": "website_js_app_handledecryptimage", "to": "website_js_app_setstatus", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_app_handledecryptimage", "to": "website_js_app_loadimage", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_app_handledecryptimage", "to": "website_js_app_imagedatafrom", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_app", "to": "website_js_app_handledecryptimage", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_app_init", "to": "website_js_app_handledecryptimage", "label": "indirect_call", "title": "indirect_call [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}, {"from": "website_js_app_handleencryptimage", "to": "website_js_app_setstatus", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_app_handleencryptimage", "to": "website_js_app_loadimage", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_app_handleencryptimage", "to": "website_js_app_updateencryptinfo", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_app", "to": "website_js_app_handleencryptimage", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_app_init", "to": "website_js_app_handleencryptimage", "label": "indirect_call", "title": "indirect_call [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}, {"from": "website_js_app", "to": "website_js_app_imagedatafrom", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_app_init", "to": "website_js_app_inittabs", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_app_init", "to": "website_js_app_setstatus", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_app", "to": "website_js_app_init", "label": "indirect_call", "title": "indirect_call [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}, {"from": "website_js_app_init", "to": "website_js_app_updateencryptinfo", "label": "indirect_call", "title": "indirect_call [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}, {"from": "website_js_app", "to": "website_js_app_inittabs", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_app", "to": "website_js_app_loadimage", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_app", "to": "website_js_app_setstatus", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_app", "to": "website_js_app_showencryptresult", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_app", "to": "website_js_app_updateencryptinfo", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_canvas_draw_canvasdrawing_onpointerdown", "to": "website_js_canvas_draw_canvasdrawing_adddisc", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_canvas_draw_canvasdrawing_paintsegment", "to": "website_js_canvas_draw_canvasdrawing_adddisc", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_canvas_draw_canvasdrawing_setimagesize", "to": "website_js_canvas_draw_canvasdrawing_clear", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_canvas_draw_canvasdrawing_onpointerdown", "to": "website_js_canvas_draw_canvasdrawing_tocanvaspoint", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_canvas_draw_canvasdrawing_onpointermove", "to": "website_js_canvas_draw_canvasdrawing_tocanvaspoint", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_canvas_draw_canvasdrawing_onpointermove", "to": "website_js_canvas_draw_canvasdrawing_paintsegment", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_stego_writebits", "to": "website_js_stego_bitat", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_stego", "to": "website_js_stego_bitat", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_stego_extract", "to": "website_js_stego_capacityfor", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_stego", "to": "website_js_stego_capacityfor", "label": "indirect_call", "title": "indirect_call [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}, {"from": "website_js_stego_decodepassword", "to": "website_js_stego_frombase64url", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_stego", "to": "website_js_stego_decodepassword", "label": "indirect_call", "title": "indirect_call [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}, {"from": "website_js_stego_embed", "to": "website_js_stego_pixelsforbytes", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_stego_embed", "to": "website_js_stego_writebits", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_stego", "to": "website_js_stego_embed", "label": "indirect_call", "title": "indirect_call [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}, {"from": "website_js_stego_encodepassword", "to": "website_js_stego_tobase64url", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_stego", "to": "website_js_stego_encodepassword", "label": "indirect_call", "title": "indirect_call [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}, {"from": "website_js_stego_extract", "to": "website_js_stego_readbits", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_stego", "to": "website_js_stego_extract", "label": "indirect_call", "title": "indirect_call [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}, {"from": "website_js_stego", "to": "website_js_stego_frombase64url", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_stego", "to": "website_js_stego_pixelsforbytes", "label": "indirect_call", "title": "indirect_call [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}, {"from": "website_js_stego", "to": "website_js_stego_readbits", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_stego", "to": "website_js_stego_tobase64url", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_stego", "to": "website_js_stego_writebits", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_crypto", "to": "website_js_crypto_bytestotext", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_crypto_decrypt", "to": "website_js_crypto_transform", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_crypto", "to": "website_js_crypto_decrypt", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_crypto_encrypt", "to": "website_js_crypto_transform", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_crypto", "to": "website_js_crypto_encrypt", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_crypto_transform", "to": "website_js_crypto_normalizeshift", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_crypto", "to": "website_js_crypto_normalizeshift", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_crypto", "to": "website_js_crypto_texttobytes", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_crypto", "to": "website_js_crypto_tohex", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_js_crypto", "to": "website_js_crypto_transform", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_index_decrypt_inputs", "to": "website_index_decrypt_tab", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "readme_pixel_pattern_password", "to": "website_index_decrypt_inputs", "label": "shares_data_with", "title": "shares_data_with [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}, {"from": "website_index_decrypt_outputs", "to": "website_index_decrypt_tab", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "readme_byte_caesar_cipher", "to": "website_index_decrypt_outputs", "label": "conceptually_related_to", "title": "conceptually_related_to [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}, {"from": "website_index_tab_navigation", "to": "website_index_decrypt_tab", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_index_decrypt_tab", "to": "readme_decrypt_flow", "label": "implements", "title": "implements [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}, {"from": "website_index_encrypt_canvas", "to": "website_index_encrypt_tab", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "readme_lsb_steganography", "to": "website_index_encrypt_canvas", "label": "conceptually_related_to", "title": "conceptually_related_to [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}, {"from": "website_index_encrypt_canvas", "to": "readme_canvas_coordinate_mapping", "label": "conceptually_related_to", "title": "conceptually_related_to [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}, {"from": "website_index_encrypt_outputs", "to": "website_index_encrypt_tab", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "readme_byte_caesar_cipher", "to": "website_index_encrypt_outputs", "label": "conceptually_related_to", "title": "conceptually_related_to [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}, {"from": "readme_pixel_pattern_password", "to": "website_index_encrypt_outputs", "label": "shares_data_with", "title": "shares_data_with [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}, {"from": "website_index_tab_navigation", "to": "website_index_encrypt_tab", "label": "references", "title": "references [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "website_index_encrypt_tab", "to": "readme_encrypt_flow", "label": "implements", "title": "implements [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}, {"from": "readme_pixel_pattern_password", "to": "readme_decrypt_flow", "label": "shares_data_with", "title": "shares_data_with [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "readme_pixel_capacity_rules", "to": "readme_encrypt_flow", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "readme_lsp_to_lsb_decision", "to": "readme_lsb_steganography", "label": "rationale_for", "title": "rationale_for [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "mainproject_alur_enkripsi", "to": "mainproject_tab_enkripsi", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "mainproject_batasan_penyisipan_pixel", "to": "mainproject_pengecekan_kecukupan_pixel", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "mainproject_lsp_steganografi", "to": "mainproject_batasan_penyisipan_pixel", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "mainproject_caesar_cipher", "to": "mainproject_chiper_text", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "mainproject_chiper_key", "to": "mainproject_caesar_cipher", "label": "shares_data_with", "title": "shares_data_with [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "mainproject_tab_enkripsi", "to": "mainproject_canvas_penggambar", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "mainproject_canvas_penggambar", "to": "mainproject_chiper_key", "label": "shares_data_with", "title": "shares_data_with [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "mainproject_canvas_penggambar", "to": "mainproject_lsp_steganografi", "label": "shares_data_with", "title": "shares_data_with [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "mainproject_canvas_penggambar", "to": "mainproject_password_pola_canvas", "label": "shares_data_with", "title": "shares_data_with [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "mainproject_input_foto_teks", "to": "mainproject_canvas_penggambar", "label": "shares_data_with", "title": "shares_data_with [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "mainproject_chiper_key", "to": "mainproject_tampilan_hasil_enkripsi", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "mainproject_tombol_konfirmasi", "to": "mainproject_chiper_key", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "mainproject_chiper_text", "to": "mainproject_tampilan_hasil_enkripsi", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "mainproject_chiper_text", "to": "mainproject_lsp_steganografi", "label": "shares_data_with", "title": "shares_data_with [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "mainproject_lsp_steganografi", "to": "mainproject_stega_image", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "mainproject_password_pola_canvas", "to": "mainproject_tampilan_hasil_enkripsi", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "mainproject_password_pola_canvas", "to": "mainproject_input_password_dekripsi", "label": "shares_data_with", "title": "shares_data_with [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "mainproject_stega_image", "to": "mainproject_tampilan_hasil_enkripsi", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "mainproject_tab_enkripsi", "to": "mainproject_input_foto_teks", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "mainproject_tab_enkripsi", "to": "mainproject_tombol_konfirmasi", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "mainproject_website_simulasi_kriptografi_steganografi", "to": "mainproject_tab_enkripsi", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "mainproject_input_password_dekripsi", "to": "mainproject_plain_text", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "mainproject_upload_stega_image", "to": "mainproject_plain_text", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "mainproject_tab_dekripsi", "to": "mainproject_input_password_dekripsi", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "mainproject_tab_dekripsi", "to": "mainproject_upload_stega_image", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "mainproject_website_simulasi_kriptografi_steganografi", "to": "mainproject_tab_dekripsi", "label": "conceptually_related_to", "title": "conceptually_related_to [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "mainproject_prinsip_tech_stack_minimal", "to": "mainproject_website_simulasi_kriptografi_steganografi", "label": "rationale_for", "title": "rationale_for [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "readme_client_side_simulation", "to": "website_index_browser_only_header", "label": "conceptually_related_to", "title": "conceptually_related_to [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}, {"from": "website_index_script_load_order", "to": "readme_separation_of_concerns", "label": "implements", "title": "implements [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}, {"from": "readme_separation_of_concerns", "to": "readme_client_side_simulation", "label": "conceptually_related_to", "title": "conceptually_related_to [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}, {"from": "readme_educational_limitations", "to": "website_index_educational_disclaimer", "label": "semantically_similar_to", "title": "semantically_similar_to [INFERRED]", "dashes": true, "width": 1, "color": {"opacity": 0.35}, "confidence": "INFERRED"}];
+const LEGEND = [{"cid": 0, "color": "#4E79A7", "label": "Spesifikasi Alur &amp; UI", "count": 15}, {"cid": 1, "color": "#F28E2B", "label": "Konsep Enkripsi Spesifikasi", "count": 14}, {"cid": 2, "color": "#E15759", "label": "Orkestrasi Aplikasi app.js", "count": 13}, {"cid": 3, "color": "#76B7B2", "label": "Interaksi Kanvas Pola", "count": 12}, {"cid": 4, "color": "#59A14F", "label": "Mesin Steganografi LSB", "count": 12}, {"cid": 5, "color": "#EDC948", "label": "Caesar Cipher Byte", "count": 8}, {"cid": 6, "color": "#B07AA1", "label": "Dekripsi &amp; Tujuan Proyek", "count": 6}, {"cid": 7, "color": "#FF9DA7", "label": "Arsitektur Client-Side", "count": 4}, {"cid": 8, "color": "#9C755F", "label": "Batasan Simulasi", "count": 2}];
+
+// HTML-escape helper — prevents XSS when injecting graph data into innerHTML
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+// Build vis datasets
+const nodesDS = new vis.DataSet(RAW_NODES.map((n, i) => ({
+  id: n.id, label: n.label, color: n.color, size: n.size,
+  font: n.font, title: n.title,
+  // Fermat/golden-angle spiral seed positions (#3699): spreading nodes out
+  // before physics runs keeps avoidOverlap from computing near-zero-distance
+  // repulsion that blows the BarnesHut recursion into a stack overflow on large
+  // graphs. `i` is the map index — physics still settles small graphs identically.
+  x: 30 * Math.sqrt(i) * Math.cos(i * 2.4),
+  y: 30 * Math.sqrt(i) * Math.sin(i * 2.4),
+  community: n.community, community_name: n.community_name,
+  source_file: n.source_file, file_type: n.file_type, degree: n.degree,
+  member_count: n.member_count,
+})));
+
+const edgesDS = new vis.DataSet(RAW_EDGES.map((e, i) => ({
+  id: i, from: e.from, to: e.to,
+  label: '',
+  title: e.title,
+  dashes: e.dashes,
+  width: e.width,
+  color: e.color,
+  arrows: { to: { enabled: true, scaleFactor: 0.5 } },
+})));
+
+const container = document.getElementById('graph');
+const network = new vis.Network(container, { nodes: nodesDS, edges: edgesDS }, {
+  physics: {
+    enabled: true,
+    solver: 'forceAtlas2Based',
+    forceAtlas2Based: {
+      gravitationalConstant: -60,
+      centralGravity: 0.005,
+      springLength: 120,
+      springConstant: 0.08,
+      damping: 0.4,
+      avoidOverlap: 0.8,
+    },
+    stabilization: { iterations: 200, fit: true },
+  },
+  interaction: {
+    hover: true,
+    tooltipDelay: 100,
+    hideEdgesOnDrag: true,
+    navigationButtons: false,
+    keyboard: false,
+  },
+  nodes: { shape: 'dot', borderWidth: 1.5 },
+  edges: { smooth: { type: 'continuous', roundness: 0.2 }, selectionWidth: 3 },
+});
+
+// Theme toggle (#3894): Light / Dark / System, persisted in localStorage.
+const THEME_KEY = 'graphify-theme';
+const themeMQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+let themeLabelColor = '#ffffff';  // matches the per-node font color set in Python
+function themePref() {
+  let p = null;
+  try { p = localStorage.getItem(THEME_KEY); } catch (e) {}
+  return (p === 'light' || p === 'dark' || p === 'system') ? p : null;
+}
+function applyTheme(pref) {
+  const t = pref === 'light' ? 'light' : (pref === 'system' && themeMQ && themeMQ.matches) ? 'light' : 'dark';
+  const root = document.documentElement;
+  if (!root) return;
+  root.setAttribute('data-theme', t);
+  document.querySelectorAll('[data-theme-choice]').forEach(b => {
+    b.setAttribute('aria-pressed', String(b.dataset.themeChoice === (pref || 'dark')));
+  });
+  const labelColor = getComputedStyle(root).getPropertyValue('--node-label').trim();
+  if (labelColor && labelColor !== themeLabelColor) {
+    themeLabelColor = labelColor;
+    nodesDS.update(nodesDS.get().map(n => ({ id: n.id, font: Object.assign({}, n.font, { color: labelColor }) })));
+  }
+}
+document.querySelectorAll('[data-theme-choice]').forEach(b => {
+  b.addEventListener('click', () => {
+    const pref = b.dataset.themeChoice;
+    try { localStorage.setItem(THEME_KEY, pref); } catch (e) {}
+    applyTheme(pref);
+  });
+});
+if (themeMQ) {
+  const onSchemeChange = () => { if (themePref() === 'system') applyTheme('system'); };
+  if (themeMQ.addEventListener) themeMQ.addEventListener('change', onSchemeChange);
+  else if (themeMQ.addListener) themeMQ.addListener(onSchemeChange);
+}
+applyTheme(themePref());
+
+network.once('stabilizationIterationsDone', () => {
+  network.setOptions({ physics: { enabled: false } });
+});
+
+function showInfo(nodeId) {
+  const n = nodesDS.get(nodeId);
+  if (!n) return;
+  const neighborIds = network.getConnectedNodes(nodeId);
+  const neighborItems = neighborIds.map(nid => {
+    const nb = nodesDS.get(nid);
+    const color = nb ? nb.color.background : '#555';
+    return `<span class="neighbor-link" style="border-left-color:${esc(color)}" data-nid="${esc(nid)}">${esc(nb ? nb.label : nid)}</span>`;
+  }).join('');
+  const isMetaNode = !n.file_type && !n.source_file;
+  let html = `<div class="field"><b>${esc(n.label)}</b></div>`;
+  if (!isMetaNode) {
+    html += `<div class="field">Type: ${esc(n.file_type || 'unknown')}</div>`;
+  }
+  html += `<div class="field">Community: ${esc(n.community_name || '')}</div>`;
+  if (!isMetaNode) {
+    html += `<div class="field">Source: ${esc(n.source_file || '-')}</div>`;
+  } else if (n.member_count !== undefined && n.member_count !== null) {
+    html += `<div class="field">Members: ${esc(n.member_count)}</div>`;
+  }
+  html += `<div class="field">Degree: ${n.degree}</div>`;
+  if (neighborIds.length) {
+    html += `<div class="field" style="margin-top:8px;color:var(--text-2);font-size:11px">Neighbors (${neighborIds.length})</div><div id="neighbors-list">${neighborItems}</div>`;
+  }
+  document.getElementById('info-content').innerHTML = html;
+}
+
+function focusNode(nodeId) {
+  network.focus(nodeId, { scale: 1.4, animation: true });
+  network.selectNodes([nodeId]);
+  showInfo(nodeId);
+}
+
+// Neighbor links use a data attribute + one delegated listener rather than an
+// inline onclick. A node id/label sourced from a document or a scraped URL
+// (graphify add) can contain a double-quote; dropping the stringified id
+// unescaped into a quoted onclick both broke every link and allowed a hostile
+// source to inject an event handler into the local report (stored XSS, #1838).
+// esc() on data-nid keeps the value inside the attribute; the listener reads it
+// back verbatim. Bound to document so it survives the innerHTML rebuild that
+// recreates #neighbors-list on each showInfo().
+document.addEventListener('click', e => {
+  const el = e.target.closest('.neighbor-link');
+  if (el && el.dataset.nid !== undefined) focusNode(el.dataset.nid);
+});
+
+// Sidebar tooltips reuse vis-network's .vis-tooltip style and 100ms tooltipDelay.
+// Names get one only when CSS ellipsis truncates them (the full text is still in
+// the DOM); counts always get one, to say what the number is. Text is set with
+// textContent only (labels are untrusted). Delegated on document so rows rebuilt
+// later (search results, showInfo()) are covered.
+const sidebarTip = document.createElement('div');
+sidebarTip.className = 'vis-tooltip';
+sidebarTip.style.cssText = 'white-space: normal; max-width: 360px; overflow-wrap: break-word;';
+document.body.appendChild(sidebarTip);
+let sidebarTipTimer = null;
+let sidebarTipEl = null;    // element whose text the tooltip shows
+let sidebarTipZone = null;  // element the pointer must leave to hide it
+function hideSidebarTip() {
+  clearTimeout(sidebarTipTimer);
+  sidebarTip.style.visibility = 'hidden';
+  sidebarTip.textContent = '';
+  sidebarTipEl = sidebarTipZone = null;
+}
+document.addEventListener('mouseover', e => {
+  const zone = e.target.closest && e.target.closest('.legend-count, .legend-item, .search-item, .neighbor-link');
+  // Anywhere on a legend row except its count (dot, checkbox, gaps, padding)
+  // stands for the row's name, so moving within the row never re-triggers it.
+  const el = zone && zone.classList.contains('legend-item') ? zone.querySelector('.legend-label') : zone;
+  if (!el || el === sidebarTipEl) return;
+  hideSidebarTip();
+  const isCount = el.classList.contains('legend-count');
+  if (!isCount && el.scrollWidth <= el.clientWidth) return;
+  const text = isCount ? `${el.textContent} ${el.textContent === '1' ? 'node' : 'nodes'}` : el.textContent;
+  sidebarTipEl = el;
+  sidebarTipZone = zone;
+  const x = e.clientX, y = e.clientY;
+  sidebarTipTimer = setTimeout(() => {
+    sidebarTip.textContent = text;
+    sidebarTip.style.left = sidebarTip.style.top = '0px';  // measure at full max-width
+    sidebarTip.style.visibility = 'visible';
+    const w = sidebarTip.offsetWidth, h = sidebarTip.offsetHeight;
+    sidebarTip.style.left = Math.max(4, Math.min(x + 12, window.innerWidth - w - 4)) + 'px';
+    sidebarTip.style.top = (y + 16 + h > window.innerHeight ? Math.max(4, y - h - 8) : y + 16) + 'px';
+  }, 100);
+});
+document.addEventListener('mouseout', e => {
+  if (sidebarTipZone && !sidebarTipZone.contains(e.relatedTarget)) hideSidebarTip();
+});
+// A click rebuilds or hides the row (showInfo(), search pick) without a mouseout.
+document.addEventListener('mousedown', hideSidebarTip);
+
+// Track hovered node — hover detection is more reliable than click params
+let hoveredNodeId = null;
+network.on('hoverNode', params => {
+  hoveredNodeId = params.node;
+  container.style.cursor = 'pointer';
+});
+network.on('blurNode', () => {
+  hoveredNodeId = null;
+  container.style.cursor = 'default';
+});
+container.addEventListener('click', () => {
+  if (hoveredNodeId !== null) {
+    showInfo(hoveredNodeId);
+    network.selectNodes([hoveredNodeId]);
+  }
+});
+network.on('click', params => {
+  if (params.nodes.length > 0) {
+    showInfo(params.nodes[0]);
+  } else if (hoveredNodeId === null) {
+    document.getElementById('info-content').innerHTML = '<span class="empty">Click a node to inspect it</span>';
+  }
+});
+
+const searchInput = document.getElementById('search');
+const searchResults = document.getElementById('search-results');
+searchInput.addEventListener('input', () => {
+  const q = searchInput.value.toLowerCase().trim();
+  searchResults.innerHTML = '';
+  if (!q) { searchResults.style.display = 'none'; return; }
+  const matches = RAW_NODES.filter(n => n.label.toLowerCase().includes(q)).slice(0, 20);
+  if (!matches.length) { searchResults.style.display = 'none'; return; }
+  searchResults.style.display = 'block';
+  matches.forEach(n => {
+    const el = document.createElement('div');
+    el.className = 'search-item';
+    el.textContent = n.label;
+    el.style.borderLeft = `3px solid ${n.color.background}`;
+    el.style.paddingLeft = '8px';
+    el.onclick = () => {
+      network.focus(n.id, { scale: 1.5, animation: true });
+      network.selectNodes([n.id]);
+      showInfo(n.id);
+      searchResults.style.display = 'none';
+      searchInput.value = '';
+    };
+    searchResults.appendChild(el);
+  });
+});
+document.addEventListener('click', e => {
+  if (!searchResults.contains(e.target) && e.target !== searchInput)
+    searchResults.style.display = 'none';
+});
+
+const hiddenCommunities = new Set();
+
+const selectAllCb = document.getElementById('select-all-cb');
+
+function updateSelectAllState() {
+  const total = LEGEND.length;
+  const hidden = hiddenCommunities.size;
+  selectAllCb.checked = hidden === 0;
+  selectAllCb.indeterminate = hidden > 0 && hidden < total;
+}
+
+function toggleAllCommunities(hide) {
+  document.querySelectorAll('.legend-item').forEach(item => {
+    hide ? item.classList.add('dimmed') : item.classList.remove('dimmed');
+  });
+  document.querySelectorAll('.legend-cb').forEach(cb => {
+    cb.checked = !hide;
+  });
+  LEGEND.forEach(c => {
+    if (hide) hiddenCommunities.add(c.cid); else hiddenCommunities.delete(c.cid);
+  });
+  const updates = RAW_NODES.map(n => ({ id: n.id, hidden: hide }));
+  nodesDS.update(updates);
+  updateSelectAllState();
+}
+
+const legendEl = document.getElementById('legend');
+LEGEND.forEach(c => {
+  const item = document.createElement('div');
+  item.className = 'legend-item';
+  const cb = document.createElement('input');
+  cb.type = 'checkbox';
+  cb.className = 'legend-cb';
+  cb.checked = true;
+  cb.addEventListener('change', (e) => {
+    e.stopPropagation();
+    if (cb.checked) {
+      hiddenCommunities.delete(c.cid);
+      item.classList.remove('dimmed');
+    } else {
+      hiddenCommunities.add(c.cid);
+      item.classList.add('dimmed');
+    }
+    const updates = RAW_NODES
+      .filter(n => n.community === c.cid)
+      .map(n => ({ id: n.id, hidden: !cb.checked }));
+    nodesDS.update(updates);
+    updateSelectAllState();
+  });
+  item.innerHTML = `<div class="legend-dot" style="background:${c.color}"></div>
+    <span class="legend-label">${c.label}</span>
+    <span class="legend-count">${c.count}</span>`;
+  item.prepend(cb);
+  item.onclick = (e) => {
+    if (e.target === cb) return;
+    cb.checked = !cb.checked;
+    cb.dispatchEvent(new Event('change'));
+  };
+  legendEl.appendChild(item);
+});
+</script>
+<script>
+// Render hyperedges as shaded regions
+const hyperedges = [{"id": "mainproject_alur_dekripsi", "label": "Alur Dekripsi Stega Image menjadi Plain Text", "nodes": ["mainproject_tab_dekripsi", "mainproject_upload_stega_image", "mainproject_input_password_dekripsi", "mainproject_plain_text"], "relation": "participate_in", "confidence": "EXTRACTED", "confidence_score": 1.0, "source_file": "MainProject.md"}, {"id": "mainproject_alur_kriptografi_steganografi", "label": "Alur Kriptografi dan Steganografi pada Tab Enkripsi", "nodes": ["mainproject_canvas_penggambar", "mainproject_pengecekan_kecukupan_pixel", "mainproject_tombol_konfirmasi", "mainproject_chiper_key", "mainproject_password_pola_canvas", "mainproject_caesar_cipher", "mainproject_lsp_steganografi", "mainproject_stega_image"], "relation": "participate_in", "confidence": "EXTRACTED", "confidence_score": 1.0, "source_file": "MainProject.md"}, {"id": "client_side_simulation_stack", "label": "Client-side simulation stack", "nodes": ["readme_client_side_simulation", "readme_separation_of_concerns", "website_index_script_load_order", "website_index_browser_only_header"], "relation": "form", "confidence": "INFERRED", "confidence_score": 0.75, "source_file": "README.md"}, {"id": "decryption_ui_flow", "label": "Decryption UI flow", "nodes": ["readme_decrypt_flow", "website_index_decrypt_tab", "website_index_decrypt_inputs", "website_index_decrypt_outputs"], "relation": "participate_in", "confidence": "INFERRED", "confidence_score": 0.75, "source_file": "README.md"}, {"id": "encryption_ui_flow", "label": "Encryption UI flow", "nodes": ["readme_encrypt_flow", "website_index_tab_navigation", "website_index_encrypt_tab", "website_index_encrypt_canvas", "website_index_encrypt_outputs"], "relation": "participate_in", "confidence": "INFERRED", "confidence_score": 0.75, "source_file": "README.md"}];
+// afterDrawing passes ctx already transformed to network coordinate space.
+// Draw node positions raw — no manual pan/zoom/DPR math needed.
+
+// Andrew's monotone chain. Returns the hull in counter-clockwise order, which
+// is what the perimeter must be traced in. Collinear and duplicate points
+// collapse to the extremes, so degenerate member sets render as a segment
+// rather than a zero-area crossed path.
+function convexHull(pts) {
+    const p = pts.slice().sort((a, b) => (a.x - b.x) || (a.y - b.y));
+    if (p.length < 3) return p;
+    const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+    const build = seq => {
+        const out = [];
+        for (const q of seq) {
+            while (out.length >= 2 && cross(out[out.length - 2], out[out.length - 1], q) <= 0) out.pop();
+            out.push(q);
+        }
+        out.pop();
+        return out;
+    };
+    const hull = build(p).concat(build(p.slice().reverse()));
+    return hull.length >= 3 ? hull : p;
+}
+network.on('afterDrawing', function(ctx) {
+    hyperedges.forEach(h => {
+        // Legend toggles only set `hidden` on nodes; getPositions() still
+        // returns them, so skip hidden members or their hull lingers.
+        const positions = h.nodes
+            .filter(nid => { const n = nodesDS.get(nid); return n && n.hidden !== true; })
+            .map(nid => network.getPositions([nid])[nid])
+            .filter(p => p !== undefined);
+        if (positions.length < 2) return;
+        ctx.save();
+        ctx.globalAlpha = 0.12;
+        ctx.fillStyle = '#6366f1';
+        ctx.strokeStyle = '#6366f1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        // Centroid and expanded hull in network coordinates.
+        // The perimeter must follow hull order, not h.nodes order: tracing the
+        // raw member order self-intersects whenever the layout does not happen
+        // to place members in angular order, filling as crossed wedges.
+        const cx = positions.reduce((s, p) => s + p.x, 0) / positions.length;
+        const cy = positions.reduce((s, p) => s + p.y, 0) / positions.length;
+        const hull = convexHull(positions);
+        const expanded = hull.map(p => ({
+            x: cx + (p.x - cx) * 1.15,
+            y: cy + (p.y - cy) * 1.15
+        }));
+        ctx.moveTo(expanded[0].x, expanded[0].y);
+        expanded.slice(1).forEach(p => ctx.lineTo(p.x, p.y));
+        ctx.closePath();
+        ctx.fill();
+        ctx.globalAlpha = 0.4;
+        ctx.stroke();
+        // Label
+        ctx.globalAlpha = 0.8;
+        ctx.fillStyle = '#4f46e5';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(h.label, cx, cy - 5);
+        ctx.restore();
+    });
+});
+</script>
+</body>
+</html>
